@@ -57,6 +57,10 @@ defaults:
 exclude:
   - README.md
   - cloudflare
+  - AGENTS.md
+  - CLAUDE.md
+  - docs
+  - scripts
   - tests
   - bin
   - vendor
