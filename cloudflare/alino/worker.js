@@ -138,6 +138,9 @@ const clip = (value, length) => String(value ?? '').replace(/\s+/g, ' ').trim().
 export default {
     async fetch(request, env, ctx) {
         const origins = (env.ORIGINS || 'https://aliarabbasi5155.github.io').split(',').map(origin => origin.trim());
+        // A personalised version of the site (below), not a question for Alino
+        const version = await versions(request, env, ctx, origins);
+        if (version) return version;
         const origin = request.headers.get('origin') || '';
         const allowed = origins.includes(origin);
         const cors = {
@@ -193,6 +196,88 @@ export default {
         return new Response(readable, { headers });
     },
 };
+
+// ---------- Personalised versions of the site ----------
+//
+// Japply makes a version of the site for one application (the role, the about text, the order of
+// projects and skills, the CV it sent) and encrypts it with a key that only the link carries,
+// after # (so the key never reaches a server). It uploads the ciphertext here, under an id made
+// from that key, with the upload key it shares with this Worker (the secret UPLOAD_KEY). The page
+// fetches the version by its id, decrypts it and shows it (variant.mjs): this Worker never sees
+// the key or what a version says. Each fetch counts as an open, when and how many and nothing
+// about the visitor, and Japply reads the counts back. The versions live in the KV store bound as
+// VARIANTS (set-up: README.md); without it these addresses answer 503 and Alino works as before.
+//
+//   GET     /v/<id>    the page: the ciphertext, from the site's own origins only (?p=1: not counted)
+//   PUT     /v/<id>    Japply: { iv, data }, base64
+//   DELETE  /v/<id>    Japply
+//   POST    /v-opens   Japply: { ids: [...] } -> { id: { n, first, last } | null }
+const VERSION_DAYS = 400;
+const MAX_VERSION = 4_000_000; // characters: a CV of 2-3 MB at most
+const VERSION_ID = /^\/v\/([0-9a-f]{32})$/;
+
+async function versions(request, env, ctx, origins) {
+    const url = new URL(request.url);
+    const route = VERSION_ID.exec(url.pathname);
+    if (!route && url.pathname !== '/v-opens') return null;
+    const origin = request.headers.get('origin') || '';
+    const site = origins.includes(origin);
+    const cors = { 'access-control-allow-origin': site ? origin : origins[0], 'access-control-allow-methods': 'GET, OPTIONS', vary: 'origin' };
+    if (!env.VARIANTS) return new Response('Personalised versions are not set up.', { status: 503, headers: cors });
+    const id = route?.[1];
+    if (id && request.method === 'OPTIONS') return new Response(null, { status: site ? 204 : 403, headers: cors });
+    if (id && request.method === 'GET') {
+        if (!site) return new Response('Not here.', { status: 403, headers: cors });
+        const sealed = await env.VARIANTS.get(`v:${id}`);
+        if (!sealed) return new Response('Not found.', { status: 404, headers: cors });
+        // Ali looking at his own version from Japply (?p=1) is not an open
+        if (url.searchParams.get('p') !== '1') ctx.waitUntil(countOpen(env, id));
+        return new Response(sealed, { headers: { ...cors, 'content-type': 'application/json', 'cache-control': 'no-store' } });
+    }
+    // Everything else is Japply's, with the upload key
+    if (!uploader(request, env)) return new Response('Unauthorised.', { status: 401 });
+    if (id && request.method === 'PUT') {
+        const text = await request.text();
+        if (text.length > MAX_VERSION) return new Response('Too large.', { status: 413 });
+        let body;
+        try {
+            body = JSON.parse(text);
+        } catch {}
+        if (typeof body?.iv !== 'string' || typeof body?.data !== 'string') return new Response('Expected { iv, data }.', { status: 400 });
+        await env.VARIANTS.put(`v:${id}`, JSON.stringify({ v: 1, iv: body.iv, data: body.data }), { expirationTtl: VERSION_DAYS * 86400 });
+        return new Response(null, { status: 204 });
+    }
+    if (id && request.method === 'DELETE') {
+        await Promise.all([env.VARIANTS.delete(`v:${id}`), env.VARIANTS.delete(`o:${id}`)]);
+        return new Response(null, { status: 204 });
+    }
+    if (!id && request.method === 'POST') {
+        let body = {};
+        try {
+            body = await request.json();
+        } catch {}
+        const ids = (Array.isArray(body.ids) ? body.ids : []).filter(one => /^[0-9a-f]{32}$/.test(one)).slice(0, 500);
+        const opens = await Promise.all(ids.map(one => env.VARIANTS.get(`o:${one}`, { type: 'json' })));
+        return Response.json(Object.fromEntries(ids.map((one, index) => [one, opens[index]])));
+    }
+    return new Response('Not here.', { status: 405 });
+}
+
+// The upload key, compared in constant time; a missing or short secret never matches
+function uploader(request, env) {
+    const want = new TextEncoder().encode(env.UPLOAD_KEY || '');
+    const given = new TextEncoder().encode((request.headers.get('authorization') || '').replace(/^Bearer\s+/i, ''));
+    if (want.length < 24) return false;
+    let difference = want.length ^ given.length;
+    for (let index = 0; index < want.length; index++) difference |= want[index] ^ (given[index] ?? 0);
+    return difference === 0;
+}
+
+async function countOpen(env, id) {
+    const now = new Date().toISOString();
+    const seen = (await env.VARIANTS.get(`o:${id}`, { type: 'json' })) || { n: 0, first: now };
+    await env.VARIANTS.put(`o:${id}`, JSON.stringify({ n: seen.n + 1, first: seen.first, last: now }), { expirationTtl: VERSION_DAYS * 86400 });
+}
 
 // The provider and model to use: the site's choice when its key is there, otherwise the other
 // provider with its own default model

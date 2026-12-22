@@ -83,6 +83,22 @@
         })();
     </script>
     {%- endif %}
+    <!-- A personalised link's key (#t=…, or #p=… when Ali looks at it; PRJ-285) is kept for this visit and leaves the address
+         bar at once, after the language step above has taken the link as a deep link (no
+         picker) and before anything else reads the address; variant.mjs shows the version -->
+    <script>
+        (() => {
+            const link = /^#([tp])=([0-9a-f]{32})$/.exec(location.hash);
+            if (!link) return;
+            try {
+                sessionStorage.setItem('site-key', link[2]);
+                sessionStorage.removeItem('site-version');
+                if (link[1] === 'p') sessionStorage.setItem('site-preview', '1');
+                else sessionStorage.removeItem('site-preview');
+            } catch {}
+            history.replaceState(history.state, '', location.pathname + location.search);
+        })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     {%- comment -%} Titles in a serif display face, reading text in a serif made for screens, labels in a mono {%- endcomment %}
@@ -295,6 +311,7 @@
     {%- endunless %}
 
     <script type="application/json" id="ui-strings">{{ ui | jsonify }}</script>
+    <script type="module" src="{% include asset.html path='variant.mjs' %}?v={{ site.time | date: '%s' }}"></script>
     <script type="module" src="{% include asset.html path='script.js' %}?v={{ site.time | date: '%s' }}"></script>
 </body>
 </html>

@@ -6,8 +6,8 @@ covers:
   - _data/alino.yml
   - alino.json
   - cv.txt
-verified: 2026-12-19
-code-hash: cd201dc1d55a
+verified: 2026-12-22
+code-hash: 231a441e3b2a
 ---
 # Alino (the assistant on the site)
 
@@ -36,6 +36,17 @@ the site gets an "Ask Alino about this" chip.
 - **ASK-4 · Alino's words on the page (hello, suggested questions, bubbles,
   refusals) are site text under Site text → Alino in each language.** — `unknown`
 
+- **ASK-5 · The same Worker keeps the personalised versions of the site
+  (OUT-4): `GET /v/<id>` for the page (the site's origins only; `?p=1` not
+  counted), `PUT` and `DELETE /v/<id>` and `POST /v-opens` for Japply with the
+  upload key (the secret `UPLOAD_KEY`, compared in constant time, 24+
+  characters). The ciphertext and the open counts live in the KV store bound as
+  `VARIANTS`, 400 days; without it those addresses answer 503 and Alino is
+  unchanged.** Why: the site already runs this Worker, and the versions can't be
+  in the public repo. — design: Japply's redesign section 14 `user:ali`
+  2026-12-21; how `ai:claude-code/opus-5.5` 2026-12-22; setup in
+  [cloudflare/alino/README.md](../../../cloudflare/alino/README.md)
+
 ## Watch out
 
 - Visitors' questions go to the chosen AI provider; each costs a fraction of a
@@ -45,4 +56,5 @@ the site gets an "Ask Alino about this" chip.
 
 ## History
 
+- 2026-12-22 · The Worker keeps the personalised versions and their opens (PRJ-285).
 - 2026-11 · Alino added, then made cleverer, with its AI switchable from the CMS.

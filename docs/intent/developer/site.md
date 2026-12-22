@@ -18,8 +18,8 @@ covers:
   - lightbox.js
   - share.js
   - patterns/
-verified: 2026-12-19
-code-hash: 7b0ace50eef3
+verified: 2026-12-22
+code-hash: 5a3cd41c7433
 ---
 # Site (the canvas, blog pages, themes, languages)
 
@@ -55,6 +55,11 @@ switch. A first visit shows a language picker. `/cv.txt` is the CV as plain text
   culture); campaign links skip it; `/?picker` shows it without remembering.** —
   `unknown` 2026-10-28
 - **SITE-8 · Colours live once in `styles.css` as `light-dark(…)`.** — `unknown`
+- **SITE-9 · A personalised link (`#t=…`, OUT-4) skips the language picker like
+  any link into the page; right after the picker's step the page keeps the key
+  for the visit and removes it from the address bar, so the opening animation
+  and everything else see the plain address.** — `ai:claude-code/opus-5.5`
+  2026-12-22
 
 ## Watch out
 
@@ -62,6 +67,7 @@ switch. A first visit shows a language picker. `/cv.txt` is the CV as plain text
 
 ## History
 
+- 2026-12-22 · A personalised link's key leaves the address bar at once (PRJ-285).
 - 2026-11-14 · Ali's pane fits a phone screen.
 - 2026-11-06 · Opens dark; the phone map, timelines and dot shapes went live.
 - 2026-11 · The canvas became the site; blog posts got their own pages.

@@ -78,6 +78,35 @@ Other settings it understands (all optional, as **Text** variables on the Worker
 published, default `https://aliarabbasi5155.github.io`), `RATE` (questions a minute per
 visitor, default 6), and `PROVIDER` and `MODEL`, used only if `alino.json` can't be read.
 
+## Personalised versions of the site (Japply)
+
+The same Worker also keeps the versions of the site that Japply, your job hunter, makes for each
+application: the CV's website link opens a version with that CV's title under your name, its
+summary as the about text, its skills and projects first, and that CV to download. Each version
+is encrypted with a key that only the link carries, after `#`: neither this Worker nor GitHub
+ever sees what a version says. The Worker counts how often each version is opened (when and how
+many, nothing about the visitor) and Japply reads the counts back.
+
+It needs two things on the Worker, once (about 5 minutes):
+
+1. **A KV store.** In the dashboard's left menu, **Storage & Databases → KV → Create** (or
+   **Create a namespace**), name it `site-versions`, **Add**.
+2. **The binding.** Open the Worker (**Compute (Workers) → Workers & Pages → ask-ali**) →
+   **Settings → Bindings → Add → KV namespace**: variable name `VARIANTS`, namespace
+   `site-versions`, **Add Binding** (or **Deploy**).
+3. **The upload key.** Same page, **Settings → Variables and Secrets → Add**: type **Secret**,
+   name `UPLOAD_KEY`, value: a random text of at least 32 characters (in Terminal,
+   `openssl rand -hex 24` makes one). Keep it for step 5. **Deploy**.
+4. **The code.** **Edit code**, replace everything with the new [`worker.js`](worker.js),
+   **Deploy**.
+5. **Japply.** In Japply's panel, **Settings → Keys and connections → Website**: the Worker's
+   address (the same one Alino uses, `https://ask-ali.….workers.dev`) and the same upload key.
+   **Save**.
+
+Without the KV store the version addresses answer "not set up" and Alino works as before. To
+stop the versions: delete the `UPLOAD_KEY` secret (nothing new goes up) or the binding (nothing
+is served).
+
 ## When `worker.js` changes
 
 Cloudflare runs the copy you pasted, not this file. When this file changes (Alino's

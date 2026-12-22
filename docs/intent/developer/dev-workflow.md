@@ -6,8 +6,8 @@ covers:
   - Gemfile
   - tests/
   - lab/
-verified: 2026-12-19
-code-hash: db69f25b9e88
+verified: 2026-12-22
+code-hash: 192ec05b3611
 ---
 # Dev workflow
 
