@@ -102,6 +102,10 @@ test('Japply reads the opens back with its key, and can delete a version', async
     assert.deepEqual(Object.keys(opens).sort(), [ID, other].sort());
     assert.equal(opens[ID].n, 1);
     assert.equal(opens[other], null);
+    // Japply's check that the Worker is ready: only this code, with its store and the same key, answers {}
+    const ready = await call(env, '/v-opens', { method: 'POST', body: JSON.stringify({ ids: [] }), auth: UPLOAD_KEY });
+    assert.equal(ready.status, 200);
+    assert.deepEqual(await ready.json(), {});
     assert.equal((await call(env, `/v/${ID}`, { method: 'DELETE', auth: UPLOAD_KEY })).status, 204);
     assert.equal((await call(env, `/v/${ID}`, { origin: SITE })).status, 404);
 });
